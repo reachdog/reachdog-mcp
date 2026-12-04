@@ -153,3 +153,12 @@ test('every tool has a title, a description and explicit directory annotations',
     assert.equal(t.annotations.destructiveHint,spending.has(t.name),t.name);
   }
 });
+
+test('spending tool descriptions name the daily limit and promise no approval the server does not give',async()=>{
+  const { tools } = await import('../dist/tools.js');
+  for(const name of ['enrich_title','research_market','generate_content','enrich_catalog']){
+    const t=tools.find(x=>x.name===name);
+    assert.match(t.description,/daily limit/,name);
+    assert.doesNotMatch(t.description,/asks the user to approve|the user approves/,name);
+  }
+});

@@ -19,7 +19,9 @@ const single={
 const controls={confirm,run_label:label};
 // Every tool carries a title and explicit annotations; the Claude and ChatGPT directories require them.
 // Tools that can spend Reach Dog tokens are marked destructive (irreversible
-// transaction), even though they only ever run after the user approves the exact request.
+// transaction). They spend only when called with confirm=true, within the account's
+// spending limit (the daily limit on the hosted connector); a client that supports
+// approval prompts asks the user first.
 const read={readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false};
 const spend={readOnlyHint:false,destructiveHint:true,idempotentHint:false,openWorldHint:false};
 const runs:Record<keyof typeof single,[string,string]>={
@@ -27,14 +29,14 @@ const runs:Record<keyof typeof single,[string,string]>={
  research_market:['Research a market','Return market research for one product or category, such as demand, keywords and buyer questions.'],
  generate_content:['Generate product content','Generate content for one product, such as descriptions or social copy, grounded in Reach Dog data.']
 };
-const runNote=' Without confirm it only returns a preview with the token cost and spends nothing. With confirm=true it asks the user to approve this exact body and, once approved, runs it and spends tokens from the account.';
+const runNote=' Without confirm it only returns a preview with the token cost and spends nothing. With confirm=true it runs this exact body and spends tokens from the account, within the daily limit set when the account was connected (a local install uses its session cap instead); a client that supports approval prompts asks the user first.';
 const tools=[
- {name:'get_usage',title:'Get account usage',description:'Read the signed-in account’s token balance, usage and current unit price. Use before running paid requests. Changes nothing.',inputSchema:obj({}),annotations:{title:'Get account usage',...read}},
+ {name:'get_usage',title:'Get account usage',description:'Read the signed-in account\'s token balance, usage and current unit price. Use before running paid requests. Changes nothing.',inputSchema:obj({}),annotations:{title:'Get account usage',...read}},
  {name:'list_parameters',title:'List parameters',description:'List the parameters each Reach Dog request can return, grouped by endpoint. Use to choose parameters before estimate_cost or a run. Changes nothing.',inputSchema:obj({}),annotations:{title:'List parameters',...read}},
  {name:'estimate_cost',title:'Estimate cost',description:'Estimate the token cost of one title, research or content request for the given parameters. Changes nothing and spends nothing.',inputSchema:obj({parameters:{type:'array',items:string,minItems:1,uniqueItems:true}},['parameters']),annotations:{title:'Estimate cost',...read}},
  ...Object.entries(single).map(([name,[,schema]])=>{const [title,what]=runs[name as keyof typeof single];
   return {name,title,description:what+runNote,inputSchema:obj({body:schemas[schema],...controls},['body']),annotations:{title,...spend}};}),
- {name:'enrich_catalog',title:'Enrich a catalog',description:'Enrich a whole product catalog in one batch. Call with body to get a quote; nothing is spent. To run it, call again with the quote’s batch_id, acceptance and confirm=true; the user approves the quote and tokens are spent. Track progress with get_catalog_status.',inputSchema:obj({body:schemas.CatalogRequest,batch_id:string,acceptance:string,...controls}),annotations:{title:'Enrich a catalog',...spend}},
+ {name:'enrich_catalog',title:'Enrich a catalog',description:'Enrich a whole product catalog in one batch. Call with body to get a quote; nothing is spent. To run it, call again with the quote\'s batch_id, acceptance and confirm=true; the quote is accepted and its tokens are spent, within the daily limit set when the account was connected (a local install uses its session cap instead); a client that supports approval prompts asks the user first. Track progress with get_catalog_status.',inputSchema:obj({body:schemas.CatalogRequest,batch_id:string,acceptance:string,...controls}),annotations:{title:'Enrich a catalog',...spend}},
  {name:'get_catalog_status',title:'Get catalog status',description:'Read the current status of a catalog batch and its settled results. Changes nothing.',inputSchema:obj({batch_id:string},['batch_id']),annotations:{title:'Get catalog status',...read}}
 ];
 export {tools};
