@@ -123,7 +123,7 @@ export class Session {
     const deadline=Date.now()+this.waitMs;
     for(;;){
       const s=(await this.client.status(id,deadline)).body;
-      if(s.billing.state==='refused'){await this.budget.refused(id);return {batch_id:id,status:s.status,error:s.error,recovery:this.retryable(s)?'Payment was refused. Add credits or retry the payment in the Reach Dog console, then check the batch again with get_catalog_status.':null};}
+      if(s.billing.state==='refused'){await this.budget.refused(id);return {batch_id:id,status:s.status,error:s.error,recovery:this.retryable(s)?'Payment was refused. Add tokens in the Reach Dog console, then submit the catalog again with a new run_label to get a fresh quote.':null};}
       if(s.status==='completed'&&s.result_available&&s.billing.state==='settled'){
         await this.budget.settle(id,(s.billing.receipt as {deducted?:number})?.deducted??(s.billing.quote as {amount:number}).amount);
         return {batch_id:id,status:s.status,result:await this.client.results(id)};

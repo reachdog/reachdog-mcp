@@ -62,11 +62,32 @@ test('a recoverable refused payment points to the console, with no in-chat payme
  const {session,status,calls}=setup({cap:4});
  await session.call('enrich_catalog',quote);await session.call('enrich_catalog',accept);
  Object.assign(status,{status:'failed',error:{code:'wallet_frozen'}});status.billing.state='refused';
- assert.match((await session.call('get_catalog_status',{batch_id:'job'})).recovery,/Reach Dog console/);
+ const recovery=(await session.call('get_catalog_status',{batch_id:'job'})).recovery;
+ assert.match(recovery,/Reach Dog console/);assert.match(recovery,/run_label/);assert.doesNotMatch(recovery,/retry the payment/);
  status.error.code='final_failure';
  assert.equal((await session.call('get_catalog_status',{batch_id:'job'})).recovery,null);
  await assert.rejects(session.call('retry_payment',{batch_id:'job',confirm:true}),/Invalid retry_payment/);
  assert.deepEqual(calls,['accept']);
+});
+test('after a refused payment, a new run_label sends a new key and reaches a fresh quote on a new batch',async()=>{
+ const byKey=new Map(),keys=[];let n=0;
+ const find=id=>[...byKey.values()].find(s=>s.id===id);
+ const api={usage:async()=>({body:{parameter_price:2}}),
+  submit:async(body,key)=>{keys.push(key);
+   if(!byKey.has(key)){n++;byKey.set(key,{id:'job'+n,status:'awaiting_acceptance',expires_at:'later',billing:{acceptance:'a'+n,quote:{amount:4}}});}
+   return {body:byKey.get(key)};},
+  status:async id=>({body:find(id)}),
+  accept:async id=>{const s=find(id);Object.assign(s,{status:'failed',error:{code:'insufficient_credits'}});s.billing.state='refused';},
+  results:async()=>({})};
+ const session=new Session(api,'api.test','test',new Budget(10),async()=>'unsupported',20);
+ const first=await session.call('enrich_catalog',{...quote,run_label:'first'});
+ const refused=await session.call('enrich_catalog',{batch_id:first.batch_id,acceptance:first.acceptance,confirm:true});
+ assert.equal(refused.status,'failed');assert.equal(refused.error.code,'insufficient_credits');
+ const same=await session.call('enrich_catalog',{...quote,run_label:'first'});
+ assert.equal(keys[1],keys[0]);assert.equal(same.batch_id,first.batch_id);assert.equal(same.status,'failed');
+ const fresh=await session.call('enrich_catalog',{...quote,run_label:'second'});
+ assert.notEqual(keys[2],keys[0]);assert.notEqual(fresh.batch_id,first.batch_id);
+ assert.equal(fresh.status,'awaiting_acceptance');assert.equal(fresh.quote.amount,4);
 });
 test('identity matches pinned Python fixtures',()=>{
  for(const {payload,key} of JSON.parse(readFileSync(new URL('parity.json',import.meta.url))))
