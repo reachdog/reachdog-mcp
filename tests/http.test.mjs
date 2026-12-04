@@ -218,7 +218,7 @@ test('full flow: tools listed, paid call charges 25 and records spend, key cache
     let elicited = 0;
     client = await mcpClient(ctx, token, { elicitation: { form: {} } });
     client.setRequestHandler(ElicitRequestSchema, async () => { elicited++; return { action: 'accept', content: {} }; });
-    assert.equal((await client.listTools()).tools.length, 9);
+    assert.equal((await client.listTools()).tools.length, 8);
     const r = await client.callTool({ name: 'enrich_title', arguments: { body: title, confirm: true } });
     assert.equal(r.isError, false, text(r));
     const v = JSON.parse(text(r));

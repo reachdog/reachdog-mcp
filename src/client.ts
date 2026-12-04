@@ -123,9 +123,6 @@ export class ReachDogClient {
   accept(id: string, acceptance: string) {
     return this.#request<CatalogStatus>(batchPath(id) + '/accept', { acceptance });
   }
-  retryPayment(id: string, acceptance: string) {
-    return this.#request<CatalogStatus>(batchPath(id) + '/retry-payment', { acceptance });
-  }
 
   async results(id: string) {
     const outputs: Record<string, unknown> = Object.create(null);
