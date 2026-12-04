@@ -34,11 +34,10 @@ test('reports quota error without retrying', async () => {
   assert.equal(calls.length, 1);
 });
 
-test('acceptance and payment retry use the original binding without a creation key', async () => {
-  const { client, calls } = setup(Response.json({}), Response.json({}));
+test('acceptance uses the original binding without a creation key', async () => {
+  const { client, calls } = setup(Response.json({}));
   await client.accept('id', 'binding');
-  await client.retryPayment('id', 'binding');
-  assert.deepEqual(calls.map(c => c.url.pathname), ['/v1/batches/id/accept', '/v1/batches/id/retry-payment']);
+  assert.deepEqual(calls.map(c => c.url.pathname), ['/v1/batches/id/accept']);
   for (const { options } of calls) {
     assert.equal(options.headers.has('Idempotency-Key'), false);
     assert.deepEqual(JSON.parse(options.body), { acceptance: 'binding' });

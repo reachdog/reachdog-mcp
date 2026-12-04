@@ -70,6 +70,8 @@ export interface AppDeps {
   trustProxyHops?: number;
   now?: () => number;
   log?: (line: ToolLog) => void;
+  /** ChatGPT directory domain-verification token, served as plain text. Unset: the path is 404. */
+  openaiAppsChallenge?: string;
 }
 
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex');
@@ -139,6 +141,10 @@ export function createApp(deps: AppDeps): express.Express {
   app.set('trust proxy', deps.trustProxyHops ?? 1);
 
   app.get('/health', (_req, res) => { res.type('text').send('ok'); });
+  app.get('/.well-known/openai-apps-challenge', (_req, res) => {
+    const token = deps.openaiAppsChallenge?.trim();
+    if (token) res.type('text').send(token); else res.sendStatus(404);
+  });
 
   const metadata = {
     ...createOAuthMetadata({ provider, issuerUrl, scopesSupported: SCOPES }),
@@ -280,6 +286,7 @@ async function main(): Promise<void> {
   const provider = new ReachDogOAuthProvider({ store, accounts, sealKey, publicUrl, accountsOrigin });
   const app = createApp({
     store, provider, accounts, apiUrl, sealKey, accountsOrigin, trustProxyHops: hops,
+    openaiAppsChallenge: env.OPENAI_APPS_CHALLENGE,
     setupWallet: (pass) => walletSetup(walletUrl, walletAudience, pass, idToken),
   });
   const server = app.listen(port);

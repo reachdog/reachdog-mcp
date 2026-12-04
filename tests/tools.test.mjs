@@ -17,7 +17,7 @@ function setup({cap,mode='unsupported',price=2}={}) {
  const api={usage:async()=>({body:{parameter_price:price}}),title:async(body,key)=>{
    calls.push(key);return {body:{brand:'Tea'},headers:new Headers({'x-charge-state':'settled','x-charged-tokens':'2'})};},
  submit:async()=>({body:status}),status:async()=>({body:status}),
- accept:async()=>{calls.push('accept');status.status='running';},retryPayment:async()=>{calls.push('retry');status.status='running';},
+ accept:async()=>{calls.push('accept');status.status='running';},
  results:async()=>{calls.push('results');return {};}};
  const session=new Session(api,'api.test','test',new Budget(cap),async()=>mode,20);
  return {session,api,calls,status};
@@ -58,15 +58,36 @@ test('unknown and changed quotes require re-display, timeout resumes the same jo
  Object.assign(status,{status:'completed',result_available:true});status.billing.state='settled';status.billing.receipt={deducted:5};
  await session.call('get_catalog_status',{batch_id:'job'});assert.deepEqual(calls,['accept','results']);
 });
-test('refused payments retry only after a recoverable refusal',async()=>{
+test('a recoverable refused payment points to the console, with no in-chat payment tool',async()=>{
  const {session,status,calls}=setup({cap:4});
  await session.call('enrich_catalog',quote);await session.call('enrich_catalog',accept);
  Object.assign(status,{status:'failed',error:{code:'wallet_frozen'}});status.billing.state='refused';
- assert.equal((await session.call('get_catalog_status',{batch_id:'job'})).recovery,'retry_payment');
+ const recovery=(await session.call('get_catalog_status',{batch_id:'job'})).recovery;
+ assert.match(recovery,/Reach Dog console/);assert.match(recovery,/run_label/);assert.doesNotMatch(recovery,/retry the payment/);
  status.error.code='final_failure';
- await assert.rejects(session.call('retry_payment',{batch_id:'job',confirm:true}),/Original accepted/);
- status.error.code='insufficient_credits';
- await session.call('retry_payment',{batch_id:'job',confirm:true});assert.deepEqual(calls,['accept','retry']);
+ assert.equal((await session.call('get_catalog_status',{batch_id:'job'})).recovery,null);
+ await assert.rejects(session.call('retry_payment',{batch_id:'job',confirm:true}),/Invalid retry_payment/);
+ assert.deepEqual(calls,['accept']);
+});
+test('after a refused payment, a new run_label sends a new key and reaches a fresh quote on a new batch',async()=>{
+ const byKey=new Map(),keys=[];let n=0;
+ const find=id=>[...byKey.values()].find(s=>s.id===id);
+ const api={usage:async()=>({body:{parameter_price:2}}),
+  submit:async(body,key)=>{keys.push(key);
+   if(!byKey.has(key)){n++;byKey.set(key,{id:'job'+n,status:'awaiting_acceptance',expires_at:'later',billing:{acceptance:'a'+n,quote:{amount:4}}});}
+   return {body:byKey.get(key)};},
+  status:async id=>({body:find(id)}),
+  accept:async id=>{const s=find(id);Object.assign(s,{status:'failed',error:{code:'insufficient_credits'}});s.billing.state='refused';},
+  results:async()=>({})};
+ const session=new Session(api,'api.test','test',new Budget(10),async()=>'unsupported',20);
+ const first=await session.call('enrich_catalog',{...quote,run_label:'first'});
+ const refused=await session.call('enrich_catalog',{batch_id:first.batch_id,acceptance:first.acceptance,confirm:true});
+ assert.equal(refused.status,'failed');assert.equal(refused.error.code,'insufficient_credits');
+ const same=await session.call('enrich_catalog',{...quote,run_label:'first'});
+ assert.equal(keys[1],keys[0]);assert.equal(same.batch_id,first.batch_id);assert.equal(same.status,'failed');
+ const fresh=await session.call('enrich_catalog',{...quote,run_label:'second'});
+ assert.notEqual(keys[2],keys[0]);assert.notEqual(fresh.batch_id,first.batch_id);
+ assert.equal(fresh.status,'awaiting_acceptance');assert.equal(fresh.quote.amount,4);
 });
 test('identity matches pinned Python fixtures',()=>{
  for(const {payload,key} of JSON.parse(readFileSync(new URL('parity.json',import.meta.url))))
@@ -79,7 +100,7 @@ test('a real stdio client lists tools and previews with a mock HTTP API',async()
  try{
   const transport=new StdioClientTransport({command:process.execPath,args:['dist/server.js'],env:{REACHDOG_API_URL:'http://127.0.0.1:'+api.address().port,REACHDOG_API_KEY:'test',REACHDOG_ACCOUNT_LABEL:'offline'}});
   await client.connect(transport);
-  assert.equal((await client.listTools()).tools.length,9);
+  assert.equal((await client.listTools()).tools.length,8);
   const result=await client.callTool({name:'enrich_title',arguments:{body:title}});
   assert.equal(JSON.parse(result.content[0].text).estimated_tokens,2);
  }finally{await client.close();await new Promise(r=>api.close(r));}
@@ -141,16 +162,24 @@ test('settled title receipt replaces its estimate for later admissions', async (
  assert.equal(calls.length,2);
 });
 
-test('retry-payment POST commits the quote before the next status read', async () => {
- const {session,api,status,calls}=setup({cap:4});
- await session.call('enrich_catalog',quote);
- await session.call('enrich_catalog',accept);
- Object.assign(status,{status:'failed',error:{code:'wallet_frozen'}});
- status.billing.state='refused';
- await session.call('get_catalog_status',{batch_id:'job'});
- const read=api.status;
- api.status=async()=>calls.includes('retry') ? Promise.reject(new ApiError(403,{})) : read();
- await assert.rejects(session.call('retry_payment',{batch_id:'job',confirm:true}),{status:403});
- assert.deepEqual(calls,['accept','retry']);
- await assert.rejects(session.call('enrich_title',{body:title,confirm:true}),/budget/);
+test('every tool has a title, a description and explicit directory annotations',async()=>{
+  const { tools } = await import('../dist/tools.js');
+  const spending=new Set(['enrich_title','research_market','generate_content','enrich_catalog']);
+  assert.equal(tools.length,8);
+  for(const t of tools){
+    assert.ok(t.title && t.annotations.title===t.title,t.name);
+    assert.ok(t.name.length<=64 && t.description.length>40,t.name);
+    for(const k of ['readOnlyHint','destructiveHint','openWorldHint']) assert.equal(typeof t.annotations[k],'boolean',`${t.name}.${k}`);
+    assert.equal(t.annotations.readOnlyHint,!spending.has(t.name),t.name);
+    assert.equal(t.annotations.destructiveHint,spending.has(t.name),t.name);
+  }
+});
+
+test('spending tool descriptions name the daily limit and promise no approval the server does not give',async()=>{
+  const { tools } = await import('../dist/tools.js');
+  for(const name of ['enrich_title','research_market','generate_content','enrich_catalog']){
+    const t=tools.find(x=>x.name===name);
+    assert.match(t.description,/daily limit/,name);
+    assert.doesNotMatch(t.description,/asks the user to approve|the user approves/,name);
+  }
 });

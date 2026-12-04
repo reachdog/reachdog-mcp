@@ -26,7 +26,7 @@ Add this to the MCP configuration in Claude Desktop or Cursor, replacing the API
 
 For VS Code, put the `reachdog` object under `servers` in `.vscode/mcp.json` and add `"type": "stdio"` to that object.
 
-The tools are `get_usage`, `list_parameters`, `estimate_cost`, `enrich_title`, `research_market`, `generate_content`, `enrich_catalog`, `get_catalog_status`, and `retry_payment`.
+The tools are `get_usage`, `list_parameters`, `estimate_cost`, `enrich_title`, `research_market`, `generate_content`, `enrich_catalog`, and `get_catalog_status`. If a catalog payment is refused, add tokens in the Reach Dog console, then submit the catalog again with a new `run_label` to get a fresh quote.
 
 ## First request
 
