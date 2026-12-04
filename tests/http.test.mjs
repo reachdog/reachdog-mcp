@@ -82,7 +82,7 @@ async function setup(opts = {}) {
   let clock = Date.now();
   const app = createApp({
     store: opts.wrapStore ? opts.wrapStore(store) : store, provider, accounts, apiUrl: apiBase, sealKey: KEY, accountsOrigin: 'https://accounts.test',
-    setupWallet: async () => {}, now: () => clock, log: (line) => logs.push(line),
+    setupWallet: async () => {}, now: () => clock, log: (line) => logs.push(line), openaiAppsChallenge: opts.challenge,
   });
   appSrv.on('request', app);
   const close = async () => {
@@ -449,4 +449,15 @@ test('revoking the connection at /revoke drops the cached key at once', async ()
     assert.equal(text(r), RECONNECT);
     assert.equal(ctx.acc.resolves, 2);
   } finally { await client?.close(); await ctx.close(); }
+});
+
+test('openai apps challenge: plain-text token when configured, 404 when not', async () => {
+  for (const [challenge, status, body] of [['tok-123'+String.fromCharCode(10), 200, 'tok-123'], [undefined, 404, null]]) {
+    const ctx = await setup({ challenge });
+    try {
+      const res = await fetch(ctx.base + '/.well-known/openai-apps-challenge');
+      assert.equal(res.status, status);
+      if (body) { assert.match(res.headers.get('content-type'), /^text\/plain/); assert.equal(await res.text(), body); }
+    } finally { await ctx.close(); }
+  }
 });

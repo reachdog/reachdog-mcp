@@ -17,13 +17,26 @@ const single={
  generate_content:['content_generation','ContentRequest','CONTENT','content']
 } as const;
 const controls={confirm,run_label:label};
+// Every tool carries a title and explicit annotations; the Claude and ChatGPT directories require them.
+// Tools that can spend Reach Dog tokens or charge a payment method are marked destructive (irreversible
+// transaction), even though they only ever run after the user approves the exact request.
+const read={readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false};
+const spend={readOnlyHint:false,destructiveHint:true,idempotentHint:false,openWorldHint:false};
+const runs:Record<keyof typeof single,[string,string]>={
+ enrich_title:['Enrich a product title','Match one product title to Reach Dog data and return the requested parameters (for example keywords, attributes or buyer questions).'],
+ research_market:['Research a market','Return market research for one product or category, such as demand, keywords and buyer questions.'],
+ generate_content:['Generate product content','Generate content for one product, such as descriptions or social copy, grounded in Reach Dog data.']
+};
+const runNote=' Without confirm it only returns a preview with the token cost and spends nothing. With confirm=true it asks the user to approve this exact body and, once approved, runs it and spends tokens from the account.';
 const tools=[
- {name:'get_usage',description:'Read account usage and current unit price.',inputSchema:obj({})},
- {name:'list_parameters',description:'List available API parameters, grouped by endpoint.',inputSchema:obj({})},
- {name:'estimate_cost',description:'Estimate one title, research or content request in Reach Dog tokens.',inputSchema:obj({parameters:{type:'array',items:string,minItems:1,uniqueItems:true}},['parameters'])},
- ...Object.entries(single).map(([name,[,schema]])=>({name,description:'Preview by default. Set confirm to request approval for this exact body.',inputSchema:obj({body:schemas[schema],...controls},['body'])})),
- {name:'enrich_catalog',description:'Submit a catalog for a quote with body. Accept a previously displayed quote with batch_id, acceptance and confirm=true.',inputSchema:obj({body:schemas.CatalogRequest,batch_id:string,acceptance:string,...controls})},
- ...['get_catalog_status','retry_payment'].map(name=>({name,description:name==='retry_payment'?'Request approval to retry a refused payment for the original accepted quote.':'Read current catalog status and settled results.',inputSchema:obj({batch_id:string,...(name==='retry_payment'?{confirm}:{})},['batch_id'])}))
+ {name:'get_usage',title:'Get account usage',description:'Read the signed-in account’s token balance, usage and current unit price. Use before running paid requests. Changes nothing.',inputSchema:obj({}),annotations:{title:'Get account usage',...read}},
+ {name:'list_parameters',title:'List parameters',description:'List the parameters each Reach Dog request can return, grouped by endpoint. Use to choose parameters before estimate_cost or a run. Changes nothing.',inputSchema:obj({}),annotations:{title:'List parameters',...read}},
+ {name:'estimate_cost',title:'Estimate cost',description:'Estimate the token cost of one title, research or content request for the given parameters. Changes nothing and spends nothing.',inputSchema:obj({parameters:{type:'array',items:string,minItems:1,uniqueItems:true}},['parameters']),annotations:{title:'Estimate cost',...read}},
+ ...Object.entries(single).map(([name,[,schema]])=>{const [title,what]=runs[name as keyof typeof single];
+  return {name,title,description:what+runNote,inputSchema:obj({body:schemas[schema],...controls},['body']),annotations:{title,...spend}};}),
+ {name:'enrich_catalog',title:'Enrich a catalog',description:'Enrich a whole product catalog in one batch. Call with body to get a quote; nothing is spent. To run it, call again with the quote’s batch_id, acceptance and confirm=true; the user approves the quote and tokens are spent. Track progress with get_catalog_status.',inputSchema:obj({body:schemas.CatalogRequest,batch_id:string,acceptance:string,...controls}),annotations:{title:'Enrich a catalog',...spend}},
+ {name:'get_catalog_status',title:'Get catalog status',description:'Read the current status of a catalog batch and its settled results. Changes nothing.',inputSchema:obj({batch_id:string},['batch_id']),annotations:{title:'Get catalog status',...read}},
+ {name:'retry_payment',title:'Retry a refused payment',description:'Retry a refused payment for a catalog quote the user already accepted, after the user approves it. Use only when get_catalog_status reports a refused payment. It charges the account’s saved payment method for the original quote.',inputSchema:obj({batch_id:string,confirm},['batch_id']),annotations:{title:'Retry a refused payment',...spend}}
 ];
 export {tools};
 const ajv=new Ajv({strict:false});

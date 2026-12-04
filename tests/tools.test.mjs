@@ -154,3 +154,16 @@ test('retry-payment POST commits the quote before the next status read', async (
  assert.deepEqual(calls,['accept','retry']);
  await assert.rejects(session.call('enrich_title',{body:title,confirm:true}),/budget/);
 });
+
+test('every tool has a title, a description and explicit directory annotations',async()=>{
+  const { tools } = await import('../dist/tools.js');
+  const spending=new Set(['enrich_title','research_market','generate_content','enrich_catalog','retry_payment']);
+  assert.equal(tools.length,9);
+  for(const t of tools){
+    assert.ok(t.title && t.annotations.title===t.title,t.name);
+    assert.ok(t.name.length<=64 && t.description.length>40,t.name);
+    for(const k of ['readOnlyHint','destructiveHint','openWorldHint']) assert.equal(typeof t.annotations[k],'boolean',`${t.name}.${k}`);
+    assert.equal(t.annotations.readOnlyHint,!spending.has(t.name),t.name);
+    assert.equal(t.annotations.destructiveHint,spending.has(t.name),t.name);
+  }
+});
