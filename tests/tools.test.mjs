@@ -183,3 +183,24 @@ test('spending tool descriptions name the daily limit and promise no approval th
     assert.doesNotMatch(t.description,/asks the user to approve|the user approves/,name);
   }
 });
+
+test('enrich_title hands back the saved result id so content and research can use it',async()=>{
+ const run=async header=>{
+  const headers=new Headers({'x-charge-state':'settled','x-charged-tokens':'2'});
+  if(header!==undefined)headers.set('x-result-id',header);
+  const api={usage:async()=>({body:{parameter_price:2}}),title:async()=>({body:{brand:'Tea'},headers})};
+  const session=new Session(api,'api.test','test',new Budget(10),async()=>'unsupported',20);
+  return session.call('enrich_title',{body:{title:'Tea',parameters:['brand']},confirm:true});
+ };
+ const ok=await run('a1b2c3d4e5f6');
+ assert.equal(ok.result_id,'a1b2c3d4e5f6');assert.deepEqual(ok.result,{brand:'Tea'});
+ assert.equal('result_id' in await run(undefined),false);
+ assert.equal('result_id' in await run('bad id/with spaces'),false);
+});
+test('content and research descriptions say how to use a title result',async()=>{
+ const { tools } = await import('../dist/tools.js');
+ for(const name of ['generate_content','research_market']){
+  const d=tools.find(t=>t.name===name).description;
+  assert.match(d,/enrich_title/,name);assert.match(d,/result_id/,name);assert.match(d,/title_result/,name);
+ }
+});

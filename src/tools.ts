@@ -26,8 +26,8 @@ const read={readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorl
 const spend={readOnlyHint:false,destructiveHint:true,idempotentHint:false,openWorldHint:false};
 const runs:Record<keyof typeof single,[string,string]>={
  enrich_title:['Enrich a product title','Match one product title to Reach Dog data and return the requested parameters (for example keywords, attributes or buyer questions).'],
- research_market:['Research a market','Return market research for one product or category, such as demand, keywords and buyer questions.'],
- generate_content:['Generate product content','Generate content for one product, such as descriptions or social copy, grounded in Reach Dog data.']
+ research_market:['Research a market','Return market research for a product type, category or brand, such as demand, keywords and buyer questions. For one specific product, run enrich_title first and pass its result_id as subject {type: "title_result", id: result_id}.'],
+ generate_content:['Generate product content','Generate content for one product, such as descriptions or social copy, grounded in Reach Dog data. It needs a source the account already owns: run enrich_title first and pass its result_id as source.subject {type: "title_result", id: result_id}, or use a catalog group. A product name alone is refused.']
 };
 const runNote=' Without confirm it only returns a preview with the token cost and spends nothing. With confirm=true it runs this exact body and spends tokens from the account, within the daily limit set when the account was connected (a local install uses its session cap instead); a client that supports approval prompts asks the user first.';
 const tools=[
@@ -86,7 +86,11 @@ export class Session {
       const state=response.headers.get('x-charge-state'), value=response.headers.get('x-charged-tokens');
       const charged=state==='settled'&&value!==null&&/^\d+$/.test(value)?Number(value):null;
       if(charged!==null)await this.budget.settle(key,charged);
-      return {approval,charge_state:state,charged_tokens:charged,result:response.body};
+      // The title API returns the saved result's id only in a header; content and research
+      // need it as subject {type:'title_result', id}, so hand it to the assistant.
+      const id=op[0]==='title_match'?response.headers.get('x-result-id'):null;
+      const result_id=id!==null&&/^[A-Za-z0-9_-]{1,200}$/.test(id)?id:undefined;
+      return {approval,charge_state:state,charged_tokens:charged,...(result_id?{result_id}:{}),result:response.body};
     });
   }
   private async display(s:CatalogStatus){
