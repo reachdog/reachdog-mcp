@@ -132,6 +132,38 @@ test('client callbacks match exactly, nothing near them', () => {
   ]) assert.equal(allowedRedirect(u), false, u);
 });
 
+test('Grok web callback matches exactly, nothing near it', () => {
+  assert.ok(CLIENT_CALLBACKS.includes('https://grok.com/connectors-oauth-exchange-code/'));
+  assert.equal(allowedRedirect('https://grok.com/connectors-oauth-exchange-code/'), true);
+  for (const u of [
+    'https://grok.com/connectors-oauth-exchange-code', 'https://grok.com/connectors-oauth-exchange-code/?x=1',
+    'https://grok.com/connectors-oauth-exchange-code/x', 'http://grok.com/connectors-oauth-exchange-code/',
+    'https://grok.com.evil.example/connectors-oauth-exchange-code/', 'https://evil.grok.com/connectors-oauth-exchange-code/',
+    'https://grok.com/connectors/oauth/callback',
+  ]) assert.equal(allowedRedirect(u), false, u);
+});
+
+test('Gemini per-user callback allowed by its exact prefix only', () => {
+  for (const u of [
+    'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-0123456789abcdef01234567',
+    'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-abc_DEF-123',
+  ]) assert.equal(allowedRedirect(u), true, u);
+  for (const u of [
+    'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-',
+    'https://oauth-redirect.googleusercontent.com/r/some-other-project',
+    'https://oauth-redirect.googleusercontent.com/a/user_bound_custom-mcp-0123abcd',
+    'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-0123abcd/extra',
+    'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-0123abcd?x=1',
+    'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-0123abcd#f',
+    'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-0123.abcd',
+    'http://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-0123abcd',
+    'https://oauth-redirect-sandbox.googleusercontent.com/r/user_bound_custom-mcp-0123abcd',
+    'https://oauth-redirect.googleusercontent.com.evil.example/r/user_bound_custom-mcp-0123abcd',
+    'https://evil.example/https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-0123abcd',
+    'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-' + 'a'.repeat(129),
+  ]) assert.equal(allowedRedirect(u), false, u);
+});
+
 test('loopback any port and any path allowed; everything else refused', () => {
   for (const u of ['http://127.0.0.1:1/cb', 'http://127.0.0.1:65535/a/b?x=1', 'http://localhost:3118/callback',
     'http://localhost/callback', 'http://127.0.0.1/callback', 'http://localhost:9/'])

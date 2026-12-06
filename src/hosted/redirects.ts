@@ -1,6 +1,7 @@
 // Redirect URI allowlist for the hosted connector's OAuth server.
-// Exact published callbacks of the hosted assistants, plus RFC 8252 loopback
-// redirects for desktop and editor clients. Nothing else is accepted.
+// Exact published callbacks of the hosted assistants, one narrow pattern for
+// Gemini's per-user callback, plus RFC 8252 loopback redirects for desktop and
+// editor clients. Nothing else is accepted.
 
 /**
  * Hosted assistant callbacks, matched exactly.
@@ -8,12 +9,25 @@
  * - claude.com: announced future home of the same callback; kept so a move does not break sign-in.
  * - chatgpt.com stable callback: used when the server returns RFC 9207 `iss`
  *   (developers.openai.com/apps-sdk/build/auth). Per-connector `/connector/oauth/{id}` URIs are not listed.
+ * - grok.com: Grok web custom connectors (grok.com/connectors). Not in xAI's own docs; listed as the
+ *   Grok (web) callback in X's developer docs and reported by other MCP server operators.
  */
 export const CLIENT_CALLBACKS: readonly string[] = Object.freeze([
   'https://claude.ai/api/mcp/auth_callback',
   'https://claude.com/api/mcp/auth_callback',
   'https://chatgpt.com/connector_platform_oauth_redirect',
+  'https://grok.com/connectors-oauth-exchange-code/',
 ]);
+
+/**
+ * Gemini app custom connectors (gemini.google.com, Connectors, Personalizado / Custom).
+ * Gemini gives every user their own callback, bound to the Google account:
+ * https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-<id>
+ * (seen live on 2026-12-06 as 24 lowercase hex characters). Only that exact
+ * host and path prefix is accepted, so other Google account-linking callbacks
+ * on the same host (other `/r/<project>` paths) stay refused.
+ */
+const GEMINI_CALLBACK = /^https:\/\/oauth-redirect\.googleusercontent\.com\/r\/user_bound_custom-mcp-[A-Za-z0-9_-]{1,128}$/;
 
 const LOOPBACK_PREFIX = /^http:\/\/(127\.0\.0\.1|localhost)(:\d{1,5})?(\/|\?|$)/;
 
@@ -29,5 +43,5 @@ function isLoopback(uri: string): boolean {
 
 export function allowedRedirect(uri: string): boolean {
   if (typeof uri !== 'string' || uri.length === 0 || uri.length > 2048) return false;
-  return CLIENT_CALLBACKS.includes(uri) || isLoopback(uri);
+  return CLIENT_CALLBACKS.includes(uri) || GEMINI_CALLBACK.test(uri) || isLoopback(uri);
 }

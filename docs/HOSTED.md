@@ -74,13 +74,15 @@ It prints `indexes ready` on success. On failure it prints a short message namin
 
 ## Client callbacks
 
-The server accepts redirect URIs only from this exact list, plus loopback addresses (`http://127.0.0.1` and `http://localhost`, any port or none).
+The server accepts redirect URIs only from this list (exact matches, plus the one Gemini prefix below), plus loopback addresses (`http://127.0.0.1` and `http://localhost`, any port or none).
 
 | Callback | Used by | Status |
 |---|---|---|
 | `https://claude.ai/api/mcp/auth_callback` | Claude web, Desktop, mobile | Confirmed in Anthropic's connector docs. Live check still wanted. |
 | `https://claude.com/api/mcp/auth_callback` | Claude, announced future home | Not confirmed live. Kept so a move does not break sign-in. Needs a live check. |
-| `https://chatgpt.com/connector_platform_oauth_redirect` | ChatGPT | Confirmed in OpenAI's docs. Needs a live check. |
+| `https://chatgpt.com/connector_platform_oauth_redirect` | ChatGPT | Confirmed in OpenAI's docs. Live sign-in passed 2026-12-04. |
+| `https://grok.com/connectors-oauth-exchange-code/` | Grok web (grok.com/connectors, Add a custom connector) | Not in xAI's docs. Listed as the Grok (web) callback in X's developer docs and reported by other MCP server operators. Needs a live check. |
+| `https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-<id>` | Gemini app (Connectors, Custom) | The only pattern on the list: Gemini gives each user their own callback. Seen live 2026-12-06 in Gemini's "Copy redirect URI" button, with a 24 hex character id. Only this prefix is accepted, so other Google account-linking callbacks on the same host stay refused. Needs a live sign-in check. |
 
 ChatGPT only uses that stable callback when the server supports RFC 9207 issuer identification. The server does: its metadata sets `authorization_response_iss_parameter_supported` to true, and every authorize redirect, including errors, carries `iss`. Without that, ChatGPT would use per-connector callback URLs that an exact list cannot hold.
 
