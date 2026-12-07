@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "reachdog": {
+      "type": "http",
+      "url": "https://mcp.reach.dog/mcp"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "reachdog",
+  "owner": {
+    "name": "Reach Dog",
+    "url": "https://reach.dog"
+  },
+  "metadata": {
+    "description": "Reach Dog plugins for Claude."
+  },
+  "plugins": [
+    {
+      "name": "reach-dog",
+      "source": "./plugin",
+      "description": "Catalog, product and market workflows on top of the Reach Dog connector: collection pages, SEO keyword plans, marketing calendars, product content and market research, checked against your own catalog.",
+      "category": "productivity",
+      "homepage": "https://reach.dog/developers"
+    }
+  ]
+}
