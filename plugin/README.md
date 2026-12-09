@@ -4,7 +4,7 @@ This plugin connects Claude to Reach Dog and adds ready-made workflows for ecomm
 
 ## What's inside
 
-**Connector.** The plugin adds the hosted Reach Dog connector (`https://mcp.reach.dog/mcp`). The first time you use it, sign in to your Reach Dog account and set a daily spending limit. You can revoke access at any time.
+**Connector.** The plugin adds the hosted Reach Dog connector (`https://mcp.reach.dog/mcp`). The first time you use it, sign in to your Reach Dog account. You can revoke access at any time.
 
 **Skills.**
 
@@ -18,10 +18,6 @@ This plugin connects Claude to Reach Dog and adds ready-made workflows for ecomm
 | `market-research` | Researches demand, competition and gaps for a product type, brand or product |
 
 Every skill checks Reach Dog's output against your catalog before writing anything, marks what it needs from you in [brackets], and makes no health or safety claims.
-
-## Spending
-
-Reach Dog requests use tokens from your Reach Dog account. Every paid step shows its cost first, and Claude asks you before running it. Nothing is spent until you say yes, and never more than the daily limit you set when you connected.
 
 ## Install
 
@@ -38,7 +34,7 @@ Then run `/mcp` and sign in to Reach Dog.
 
 ## Try it
 
-Attach your product CSV and ask: "Use Reach Dog to build collection pages for my catalog." Claude runs the catalog job (after you approve the quote), checks the groups against your products, and writes the pages.
+Attach your product CSV and ask: "Use Reach Dog to build collection pages for my catalog." Claude runs the catalog job, checks the groups against your products, and writes the pages.
 
 ## Support
 
