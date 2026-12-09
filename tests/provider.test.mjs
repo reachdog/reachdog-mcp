@@ -143,21 +143,33 @@ test('Grok web callback matches exactly, nothing near it', () => {
   ]) assert.equal(allowedRedirect(u), false, u);
 });
 
-test('Gemini per-user callback allowed by its exact prefix only', () => {
+// Gemini registers all six relay callbacks in one request (developers.google.com/connected-apps/mcp/oauth):
+// three Google hosts, each under /r/ and /a/. Registration refuses the whole batch if one is refused.
+const GEMINI_HOSTS = ['oauth-redirect', 'oauth-redirect-sandbox', 'oauth-redirect-test'];
+const geminiSix = id => GEMINI_HOSTS.flatMap(h => ['r', 'a'].map(p => `https://${h}.googleusercontent.com/${p}/${id}`));
+
+test('Gemini per-user callbacks allowed on the three Google hosts, /r/ and /a/, by exact prefix only', () => {
   for (const u of [
-    'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-0123456789abcdef01234567',
+    ...geminiSix('user_bound_custom-mcp-0123456789abcdef01234567'),
     'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-abc_DEF-123',
+    'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-52daa21ec0e98956d5f21956-mcp_reach_dog',
   ]) assert.equal(allowedRedirect(u), true, u);
   for (const u of [
     'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-',
     'https://oauth-redirect.googleusercontent.com/r/some-other-project',
-    'https://oauth-redirect.googleusercontent.com/a/user_bound_custom-mcp-0123abcd',
+    'https://oauth-redirect.googleusercontent.com/a/some-other-project',
+    'https://oauth-redirect.googleusercontent.com/b/user_bound_custom-mcp-0123abcd',
+    'https://oauth-redirect.googleusercontent.com/user_bound_custom-mcp-0123abcd',
+    'https://oauth-redirect-evil.googleusercontent.com/r/user_bound_custom-mcp-0123abcd',
+    'https://googleusercontent.com/r/user_bound_custom-mcp-0123abcd',
+    'https://oauth-redirect.googleusercontent.com:443/r/user_bound_custom-mcp-0123abcd',
+    'https://user@oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-0123abcd',
     'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-0123abcd/extra',
     'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-0123abcd?x=1',
     'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-0123abcd#f',
     'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-0123.abcd',
+    'https://oauth-redirect.googleusercontent.com/r/../r/user_bound_custom-mcp-0123abcd',
     'http://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-0123abcd',
-    'https://oauth-redirect-sandbox.googleusercontent.com/r/user_bound_custom-mcp-0123abcd',
     'https://oauth-redirect.googleusercontent.com.evil.example/r/user_bound_custom-mcp-0123abcd',
     'https://evil.example/https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-0123abcd',
     'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-' + 'a'.repeat(129),
@@ -176,6 +188,15 @@ test('loopback any port and any path allowed; everything else refused', () => {
 });
 
 // ---------------- registration ----------------
+
+test('registration accepts the Gemini six-callback batch and refuses it whole if one is a lookalike', async () => {
+  const ctx = setup();
+  const six = geminiSix('user_bound_custom-mcp-52daa21ec0e98956d5f21956');
+  const ok = await registered(ctx.provider, { redirect_uris: six, token_endpoint_auth_method: 'client_secret_basic' });
+  assert.deepEqual((await ctx.provider.clientsStore.getClient(ok.client_id)).redirect_uris, six);
+  await assert.rejects(registered(ctx.provider, { redirect_uris: [...six.slice(0, 5), 'https://oauth-redirect.googleusercontent.com/r/some-other-project'] }),
+    e => e instanceof OAuthError && e.errorCode === 'invalid_redirect_uri');
+});
 
 test('registration refuses an unlisted redirect with invalid_redirect_uri', async () => {
   const ctx = setup();

@@ -21,13 +21,16 @@ export const CLIENT_CALLBACKS: readonly string[] = Object.freeze([
 
 /**
  * Gemini app custom connectors (gemini.google.com, Connectors, Personalizado / Custom).
- * Gemini gives every user their own callback, bound to the Google account:
+ * Gemini gives every user their own callback on Google's OAuth relay, and registers all six
+ * relay forms in ONE registration request (developers.google.com/connected-apps/mcp/oauth):
+ * hosts oauth-redirect, oauth-redirect-sandbox and oauth-redirect-test .googleusercontent.com,
+ * each under /r/ and /a/, e.g.
  * https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-<id>
- * (seen live on 2026-12-06 as 24 lowercase hex characters). Only that exact
- * host and path prefix is accepted, so other Google account-linking callbacks
- * on the same host (other `/r/<project>` paths) stay refused.
+ * Registration refuses the whole batch if one URI is refused, so all six must pass.
+ * Only the `user_bound_custom-mcp-` id form is accepted: it contains underscores, which Cloud
+ * project ids cannot, so other projects' relay paths on the same hosts stay refused.
  */
-const GEMINI_CALLBACK = /^https:\/\/oauth-redirect\.googleusercontent\.com\/r\/user_bound_custom-mcp-[A-Za-z0-9_-]{1,128}$/;
+const GEMINI_CALLBACK = /^https:\/\/oauth-redirect(-sandbox|-test)?\.googleusercontent\.com\/[ra]\/user_bound_custom-mcp-[A-Za-z0-9_-]{1,128}$/;
 
 const LOOPBACK_PREFIX = /^http:\/\/(127\.0\.0\.1|localhost)(:\d{1,5})?(\/|\?|$)/;
 
