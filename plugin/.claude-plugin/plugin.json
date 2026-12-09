@@ -1,0 +1,14 @@
+{
+  "name": "reach-dog",
+  "displayName": "Reach Dog",
+  "version": "0.1.0",
+  "description": "Catalog, product and market workflows on top of the Reach Dog connector: collection pages, SEO keyword plans, marketing calendars, product content and market research, checked against your own catalog.",
+  "author": {
+    "name": "Reach Dog",
+    "url": "https://reach.dog"
+  },
+  "homepage": "https://reach.dog/developers",
+  "repository": "https://github.com/reachdog/reachdog-mcp",
+  "license": "MIT",
+  "keywords": ["ecommerce", "catalog", "shopify", "seo", "product-data", "market-research"]
+}
