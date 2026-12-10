@@ -12,6 +12,7 @@ import {
   AccountsUnavailable, GrantLimitError, PersonRequiredError, ReconnectError, WalletError,
   type AccountsClient, type CreatedGrant,
 } from './accounts.ts';
+import { isGeminiRelay } from './redirects.ts';
 
 export interface ConsentDeps {
   provider: Pick<ReachDogOAuthProvider,
@@ -145,7 +146,21 @@ export function consentRouter(deps: ConsentDeps): express.Router {
     + '</form>'
   );
 
-  const followRedirect = (res: Response, url: string): void => { headers(res); res.redirect(302, url); };
+  /**
+   * Send the person back to the client. A 302 is subject to this page's form-action for every hop that
+   * follows, so for Gemini (Google's relay redirects on to other Google hosts) Chrome would block it and
+   * Approve would seem to do nothing. There we hand off with a plain navigation, which form-action does
+   * not govern, and keep the policy itself unchanged.
+   */
+  const followRedirect = (res: Response, url: string): void => {
+    if (!isGeminiRelay(url)) { headers(res); res.redirect(302, url); return; }
+    const href = esc(url);
+    headers(res);
+    res.status(200).type('html').send(document('Returning to your assistant',
+      `<meta http-equiv="refresh" content="0;url=${href}">`
+      + '<h1>Connected</h1>'
+      + `<p>Returning to your assistant. If nothing happens, <a href="${href}">continue</a>.</p>`));
+  };
 
   const requestId = (v: unknown): string | null => (
     typeof v === 'string' && v.length > 0 && v.length <= MAX_ID ? v : null);

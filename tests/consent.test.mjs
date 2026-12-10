@@ -46,7 +46,7 @@ before(async () => {
     issueCode: async (id, grant) => {
       h.calls.push(['issueCode', id, grant.grant_id]);
       if (h.issueThrows) throw new Error('boom');
-      h.done = 'https://claude.ai/api/mcp/auth_callback?code=CODE&state=st&iss=x';
+      h.done = h.codeUrl ?? 'https://claude.ai/api/mcp/auth_callback?code=CODE&state=st&iss=x';
       return h.done;
     },
     denyRequest: async (id) => { h.calls.push(['deny', id]); return id === 'req1' ? h.deny : null; },
@@ -162,6 +162,49 @@ test('Cancel redirects with access_denied; unknown request on cancel is 400', as
   assert.equal(h.calls.some((c) => c[0] === 'createGrant'), false);
   const r2 = await post(form({ request: 'nope', csrf: csrf('nope'), action: 'cancel' }), pass());
   assert.equal(r2.status, 400);
+});
+
+// Gemini's callback is Google's OAuth relay, which redirects on to other Google hosts. Chrome applies the
+// consent page's form-action to every redirect after the POST, so a 302 there is blocked and Approve
+// "does nothing". For the relay we hand off with a plain navigation page instead (seen live 2026-12-09).
+const RELAY = 'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-1c95d61213605f3e380fdeb5';
+const handoff = async (r, url) => {
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('location'), null);
+  assert.equal(r.headers.get('cache-control'), 'no-store');
+  assert.equal(r.headers.get('referrer-policy'), 'no-referrer');
+  const csp = r.headers.get('content-security-policy');
+  assert.match(csp, /default-src 'none'/);
+  assert.doesNotMatch(csp, /form-action[^;]*https:(?!\/\/)/, 'form-action must not be widened');
+  const html = await r.text();
+  const escaped = url.replaceAll('&', '&amp;');
+  assert.ok(html.includes(`<meta http-equiv="refresh" content="0;url=${escaped}">`), html);
+  assert.ok(html.includes(`href="${escaped}"`), html);
+  assert.doesNotMatch(html, /<script/i);
+};
+
+test('Approve for the Gemini relay hands off with a navigation page, not a 302', async () => {
+  const url = `${RELAY}?code=CODE&state=st&iss=https%3A%2F%2Fmcp.reach.dog%2F`;
+  reset({ pending: { ...PENDING, client_name: 'Google', redirect_uri: RELAY }, codeUrl: url });
+  await handoff(await post(form(), pass()), url);
+  assert.deepEqual(h.calls.map((c) => c[0]), ['createGrant', 'issueCode']);
+});
+
+test('Cancel and a repeated Approve for the Gemini relay also hand off with the page', async () => {
+  const deny = `${RELAY}?error=access_denied&state=st`;
+  reset({ pending: { ...PENDING, redirect_uri: RELAY }, deny });
+  await handoff(await post(form({ action: 'cancel' }), pass()), deny);
+  const done = `${RELAY}?code=CODE&state=st`;
+  reset({ pending: null, done });
+  await handoff(await post(form(), pass()), done);
+});
+
+test('a relay lookalike still gets a plain 302', async () => {
+  const url = 'https://oauth-redirect.googleusercontent.com/r/some-other-project?code=CODE&state=st';
+  reset({ codeUrl: url });
+  const r = await post(form(), pass());
+  assert.equal(r.status, 302);
+  assert.equal(r.headers.get('location'), url);
 });
 
 test('new person with no wallet: setup once, then grant', async () => {
