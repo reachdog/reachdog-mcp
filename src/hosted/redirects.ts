@@ -44,6 +44,18 @@ function isLoopback(uri: string): boolean {
     && u.username === '' && u.password === '' && u.hash === '';
 }
 
+/**
+ * True when a redirect (with its query) goes to Gemini's per-user callback on Google's OAuth relay.
+ * The relay redirects on to other Google hosts, which the consent page's form-action would block.
+ */
+export function isGeminiRelay(url: string): boolean {
+  if (typeof url !== 'string' || url.length > 4096) return false;
+  let u: URL;
+  try { u = new URL(url); } catch { return false; }
+  return u.username === '' && u.password === '' && u.port === '' && u.hash === ''
+    && GEMINI_CALLBACK.test(`${u.protocol}//${u.host}${u.pathname}`);
+}
+
 export function allowedRedirect(uri: string): boolean {
   if (typeof uri !== 'string' || uri.length === 0 || uri.length > 2048) return false;
   return CLIENT_CALLBACKS.includes(uri) || GEMINI_CALLBACK.test(uri) || isLoopback(uri);
