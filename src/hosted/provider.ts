@@ -197,8 +197,9 @@ export class ReachDogOAuthProvider implements OAuthServerProvider {
   // ---- authorize and the consent hand-off (Task C6 uses peekPending/issueCode/denyRequest) ----
 
   async authorize(client: OAuthClientInformationFull, params: AuthorizationParams, res: AuthorizeResponse): Promise<void> {
-    if (!params.resource) throw new InvalidRequestError('The resource parameter is required');
-    if (params.resource.href !== this.resource.href) throw new InvalidTargetError('Unknown resource');
+    // RFC 8707 resource is optional: this server protects one resource, so a missing value means that one
+    // (OpenAI's plugin dashboard omits it). A value that names any other resource is still refused.
+    if (params.resource && params.resource.href !== this.resource.href) throw new InvalidTargetError('Unknown resource');
     if (!allowedRedirect(params.redirectUri)) throw new InvalidRequestError('Redirect URI is not allowed');
     const id = randomId();
     const rec: PendingRecord = {
