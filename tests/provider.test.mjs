@@ -128,7 +128,20 @@ test('client callbacks match exactly, nothing near them', () => {
   for (const u of [
     'https://claude.ai/api/mcp/auth_callback/', 'https://claude.ai/api/mcp/auth_callback?x=1',
     'http://claude.ai/api/mcp/auth_callback', 'https://claude.ai/api/mcp/auth_callback#f',
-    'https://chatgpt.com/connector/oauth/abc123', 'https://CLAUDE.ai/api/mcp/auth_callback',
+    'https://CLAUDE.ai/api/mcp/auth_callback',
+  ]) assert.equal(allowedRedirect(u), false, u);
+});
+
+test('ChatGPT per-connector callback allowed by exact host and path only', () => {
+  for (const u of ['https://chatgpt.com/connector/oauth/abc123', 'https://chatgpt.com/connector/oauth/8IhINV989HKl',
+    'https://chatgpt.com/connector/oauth/a_b-C9']) assert.equal(allowedRedirect(u), true, u);
+  for (const u of [
+    'https://chatgpt.com/connector/oauth/', 'https://chatgpt.com/connector/oauth/abc/extra',
+    'https://chatgpt.com/connector/oauth/abc?x=1', 'https://chatgpt.com/connector/oauth/abc#f',
+    'https://chatgpt.com/connector/oauth/a.b', 'http://chatgpt.com/connector/oauth/abc',
+    'https://chatgpt.com.evil.example/connector/oauth/abc', 'https://evil.chatgpt.com/connector/oauth/abc',
+    'https://chatgpt.com:443/connector/oauth/abc', 'https://user@chatgpt.com/connector/oauth/abc',
+    'https://CHATGPT.com/connector/oauth/abc', 'https://chatgpt.com/connector/oauth/' + 'a'.repeat(65),
   ]) assert.equal(allowedRedirect(u), false, u);
 });
 
