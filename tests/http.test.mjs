@@ -181,14 +181,14 @@ test('an authorize error redirect carries iss', async () => {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ redirect_uris: [CB], token_endpoint_auth_method: 'none' }),
     })).json();
-    // No resource: the provider refuses after the SDK has validated the redirect.
+    // Foreign resource: the provider refuses after the SDK has validated the redirect.
     const q = new URLSearchParams({ response_type: 'code', client_id: reg.client_id, redirect_uri: CB, state: 'zz',
-      code_challenge: 'x'.repeat(43), code_challenge_method: 'S256' });
+      code_challenge: 'x'.repeat(43), code_challenge_method: 'S256', resource: 'https://evil.example/mcp' });
     const res = await fetch(ctx.base + '/authorize?' + q, { redirect: 'manual' });
     assert.equal(res.status, 302);
     const loc = new URL(res.headers.get('location'));
     assert.equal(loc.origin + loc.pathname, CB);
-    assert.equal(loc.searchParams.get('error'), 'invalid_request');
+    assert.equal(loc.searchParams.get('error'), 'invalid_target');
     assert.equal(loc.searchParams.get('state'), 'zz');
     assert.equal(loc.searchParams.get('iss'), ctx.base + '/');
   } finally { await ctx.close(); }

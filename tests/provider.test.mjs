@@ -235,11 +235,14 @@ test('authorize refuses an unlisted redirect even for a stored client', async ()
 
 // ---------------- authorize and consent hand-off ----------------
 
-test('authorize requires the exact resource', async () => {
+test('authorize refuses any resource but ours; a missing one means ours', async () => {
   const ctx = setup();
   const c = await registered(ctx.provider);
   const p = { scopes: [], codeChallenge: 'x', redirectUri: CB };
-  await assert.rejects(ctx.provider.authorize(c, p, fakeRes()), InvalidRequestError);
+  const res = fakeRes();
+  await ctx.provider.authorize(c, p, res);
+  assert.equal(res.redirects.length, 1);
+  assert.match(res.redirects[0].url, /^https:\/\/accounts\.reach\.dog\/authorize\?return_to=/);
   await assert.rejects(ctx.provider.authorize(c, { ...p, resource: new URL('https://mcp.reach.dog/other') }, fakeRes()),
     InvalidTargetError);
   await assert.rejects(ctx.provider.authorize(c, { ...p, resource: new URL('https://evil.example/mcp') }, fakeRes()),
