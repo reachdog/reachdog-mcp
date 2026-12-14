@@ -8,7 +8,8 @@
  * - claude.ai: Claude web, Desktop, mobile and Cowork (claude.com/docs/connectors/building/authentication).
  * - claude.com: announced future home of the same callback; kept so a move does not break sign-in.
  * - chatgpt.com stable callback: used when the server returns RFC 9207 `iss`
- *   (developers.openai.com/apps-sdk/build/auth). Per-connector `/connector/oauth/{id}` URIs are not listed.
+ *   (developers.openai.com/apps-sdk/build/auth). Per-connector `/connector/oauth/{id}` URIs are matched
+ *   by CHATGPT_CONNECTOR_CALLBACK below.
  * - grok.com: Grok web custom connectors (grok.com/connectors). Not in xAI's own docs; listed as the
  *   Grok (web) callback in X's developer docs and reported by other MCP server operators.
  */
@@ -31,6 +32,13 @@ export const CLIENT_CALLBACKS: readonly string[] = Object.freeze([
  * project ids cannot, so other projects' relay paths on the same hosts stay refused.
  */
 const GEMINI_CALLBACK = /^https:\/\/oauth-redirect(-sandbox|-test)?\.googleusercontent\.com\/[ra]\/user_bound_custom-mcp-[A-Za-z0-9_-]{1,128}$/;
+
+/**
+ * ChatGPT per-connector callback. Plugins created in the OpenAI Platform plugin dashboard sign in with a
+ * Client ID Metadata Document at https://chatgpt.com/oauth/<id>/client.json whose only redirect is
+ * https://chatgpt.com/connector/oauth/<id> (seen live 2026-12-13). Exact host and path, id chars only.
+ */
+const CHATGPT_CONNECTOR_CALLBACK = /^https:\/\/chatgpt\.com\/connector\/oauth\/[A-Za-z0-9_-]{1,64}$/;
 
 const LOOPBACK_PREFIX = /^http:\/\/(127\.0\.0\.1|localhost)(:\d{1,5})?(\/|\?|$)/;
 
@@ -58,5 +66,5 @@ export function isGeminiRelay(url: string): boolean {
 
 export function allowedRedirect(uri: string): boolean {
   if (typeof uri !== 'string' || uri.length === 0 || uri.length > 2048) return false;
-  return CLIENT_CALLBACKS.includes(uri) || GEMINI_CALLBACK.test(uri) || isLoopback(uri);
+  return CLIENT_CALLBACKS.includes(uri) || CHATGPT_CONNECTOR_CALLBACK.test(uri) || GEMINI_CALLBACK.test(uri) || isLoopback(uri);
 }
