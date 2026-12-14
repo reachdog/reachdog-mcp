@@ -64,6 +64,19 @@ export function isGeminiRelay(url: string): boolean {
     && GEMINI_CALLBACK.test(`${u.protocol}//${u.host}${u.pathname}`);
 }
 
+/**
+ * True when a redirect (with its query) goes to ChatGPT's per-connector callback. That callback hands on to
+ * platform.openai.com when the connection was started from the OpenAI plugin dashboard (seen live 2026-12-14),
+ * which the consent page's form-action would block, the same way as Gemini's relay.
+ */
+export function isChatGptConnectorCallback(url: string): boolean {
+  if (typeof url !== 'string' || url.length > 4096) return false;
+  let u: URL;
+  try { u = new URL(url); } catch { return false; }
+  return u.username === '' && u.password === '' && u.port === '' && u.hash === ''
+    && CHATGPT_CONNECTOR_CALLBACK.test(`${u.protocol}//${u.host}${u.pathname}`);
+}
+
 export function allowedRedirect(uri: string): boolean {
   if (typeof uri !== 'string' || uri.length === 0 || uri.length > 2048) return false;
   return CLIENT_CALLBACKS.includes(uri) || CHATGPT_CONNECTOR_CALLBACK.test(uri) || GEMINI_CALLBACK.test(uri) || isLoopback(uri);

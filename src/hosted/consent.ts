@@ -12,7 +12,7 @@ import {
   AccountsUnavailable, GrantLimitError, PersonRequiredError, ReconnectError, WalletError,
   type AccountsClient, type CreatedGrant,
 } from './accounts.ts';
-import { isGeminiRelay } from './redirects.ts';
+import { isChatGptConnectorCallback, isGeminiRelay } from './redirects.ts';
 
 export interface ConsentDeps {
   provider: Pick<ReachDogOAuthProvider,
@@ -150,10 +150,11 @@ export function consentRouter(deps: ConsentDeps): express.Router {
    * Send the person back to the client. A 302 is subject to this page's form-action for every hop that
    * follows, so for Gemini (Google's relay redirects on to other Google hosts) Chrome would block it and
    * Approve would seem to do nothing. There we hand off with a plain navigation, which form-action does
-   * not govern, and keep the policy itself unchanged.
+   * not govern, and keep the policy itself unchanged. ChatGPT's per-connector callback needs the same: from
+   * the OpenAI plugin dashboard it redirects on to platform.openai.com.
    */
   const followRedirect = (res: Response, url: string): void => {
-    if (!isGeminiRelay(url)) { headers(res); res.redirect(302, url); return; }
+    if (!isGeminiRelay(url) && !isChatGptConnectorCallback(url)) { headers(res); res.redirect(302, url); return; }
     const href = esc(url);
     headers(res);
     res.status(200).type('html').send(document('Returning to your assistant',

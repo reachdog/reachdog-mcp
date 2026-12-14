@@ -190,6 +190,20 @@ test('Approve for the Gemini relay hands off with a navigation page, not a 302',
   assert.deepEqual(h.calls.map((c) => c[0]), ['createGrant', 'issueCode']);
 });
 
+// ChatGPT's per-connector callback, when started from the OpenAI plugin dashboard, redirects on to
+// platform.openai.com, so a 302 is blocked by form-action the same way (seen live 2026-12-14).
+const CHATGPT_CB = 'https://chatgpt.com/connector/oauth/8IhINV989HKl';
+
+test('Approve and Cancel for the ChatGPT per-connector callback hand off with the page', async () => {
+  const url = `${CHATGPT_CB}?code=CODE&state=st&iss=https%3A%2F%2Fmcp.reach.dog%2F`;
+  reset({ pending: { ...PENDING, client_name: 'ChatGPT', redirect_uri: CHATGPT_CB }, codeUrl: url });
+  await handoff(await post(form(), pass()), url);
+  assert.deepEqual(h.calls.map((c) => c[0]), ['createGrant', 'issueCode']);
+  const deny = `${CHATGPT_CB}?error=access_denied&state=st`;
+  reset({ pending: { ...PENDING, redirect_uri: CHATGPT_CB }, deny });
+  await handoff(await post(form({ action: 'cancel' }), pass()), deny);
+});
+
 test('Cancel and a repeated Approve for the Gemini relay also hand off with the page', async () => {
   const deny = `${RELAY}?error=access_denied&state=st`;
   reset({ pending: { ...PENDING, redirect_uri: RELAY }, deny });
