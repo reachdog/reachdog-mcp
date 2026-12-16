@@ -1,0 +1,112 @@
+# Publishes the version on main to npm, then to the official MCP Registry.
+# Start it by hand: Actions > Publish release > Run workflow, on main.
+# No stored tokens: both registries trust this repository and workflow through GitHub OIDC.
+# npm's trusted publisher names this file, so renaming it breaks publishing.
+# It does not deploy the hosted connector.
+name: Publish release
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
+jobs:
+  # Installs dependencies and runs their code, so it gets no publishing identity.
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check the version matches everywhere
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          const read = (f) => JSON.parse(readFileSync(f, 'utf8'));
+          const pkg = read('package.json'), lock = read('package-lock.json'), server = read('server.json');
+          const found = { 'package-lock.json': lock.version, 'server.json': server.version,
+            'server.json package': server.packages[0].version };
+          for (const [where, version] of Object.entries(found))
+            if (version !== pkg.version) throw new Error(`${where} says ${version}, package.json says ${pkg.version}`);
+          if (server.packages[0].identifier !== pkg.name) throw new Error('server.json names another npm package');
+          console.log('Releasing', pkg.name, pkg.version);
+          JS
+      - run: npm ci
+      - run: npm test
+      - run: npm pack
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: package
+          path: '*.tgz'
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.28
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: package
+          path: package
+      # A version already on npm is skipped, so a run that failed later can be repeated.
+      - name: Publish to npm
+        run: |
+          set -euo pipefail
+          name="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' "https://registry.npmjs.org/${name/\//%2F}/${version}")"
+          case "$status" in
+            200) echo "$name $version is already on npm" ;;
+            404) npm publish ./package/*.tgz --access public ;;
+            *) echo "npm returned HTTP $status"; exit 1 ;;
+          esac
+      - name: Wait for npm to serve the version
+        run: |
+          set -euo pipefail
+          name="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          for _ in $(seq 1 40); do
+            if curl --fail --silent --output /dev/null "https://registry.npmjs.org/${name/\//%2F}/${version}"; then exit 0; fi
+            sleep 15
+          done
+          echo "npm does not serve $name $version yet. Run this workflow again in a few minutes."
+          exit 1
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+      - name: Publish to the MCP Registry
+        run: |
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish
