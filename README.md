@@ -1,8 +1,14 @@
 # Reach Dog MCP server
 
+[![Reach Dog MCP on Glama](https://glama.ai/mcp/servers/reachdog/reachdog-mcp/badges/score.svg)](https://glama.ai/mcp/servers/reachdog/reachdog-mcp)
+
 Classify products, group catalogs, research markets and create content from an MCP client.
 
-## Install and connect
+## Hosted connector
+
+You can use Reach Dog without installing anything. Add `https://mcp.reach.dog/mcp` as a custom connector in Claude or ChatGPT, sign in to your Reach Dog account, and set a daily limit for what the assistant may spend. You can revoke access at any time. Operator notes are in [docs/HOSTED.md](docs/HOSTED.md).
+
+## Install and run locally
 
 Use Node.js 24 or newer. Sign in to the [Reach Dog developer console](https://platform.reach.dog/keys), create your account's API key, and use your existing tokens. The console documents the scopes enabled on your key.
 
@@ -13,7 +19,7 @@ Add this to the MCP configuration in Claude Desktop or Cursor, replacing the API
   "mcpServers": {
     "reachdog": {
       "command": "npx",
-      "args": ["--yes", "@reachdog/mcp@0.1.0"],
+      "args": ["--yes", "@reachdog/mcp@0.1"],
       "env": {
         "REACHDOG_API_URL": "https://api.reach.dog",
         "REACHDOG_API_KEY": "YOUR_API_KEY",
@@ -34,10 +40,6 @@ Ask your client to enrich one of your product titles with `product_type`. Review
 
 The session budget counts Reach Dog billing tokens. Set REACHDOG_MAX_TOKENS_PER_SESSION to a whole number to limit estimated spending across the process. A client with elicitation prompts for each payment. In a client without elicitation, configuring a cap authorizes spending up to the cap when the model confirms. With neither approval mechanism only previews are available.
 
-## Hosted connector (coming soon)
-
-Soon you will be able to add Reach Dog to Claude or ChatGPT without installing anything. Add `https://mcp.reach.dog/mcp` as a connector, sign in to your Reach Dog account, and set a daily limit for what the assistant may spend. You can revoke access at any time. Operator notes are in [docs/HOSTED.md](docs/HOSTED.md).
-
 ## Claude plugin
 
 The [`plugin`](plugin) folder is a Claude plugin that adds the hosted connector plus ready-made skills: catalog jobs, collection pages, SEO keyword plans, marketing calendars, product content and market research. In Claude Code, run `/plugin marketplace add reachdog/reachdog-mcp`, then `/plugin install reach-dog@reachdog`. In claude.ai, add the marketplace `reachdog/reachdog-mcp` from Customize > Plugins. See [plugin/README.md](plugin/README.md).
@@ -45,6 +47,10 @@ The [`plugin`](plugin) folder is a Claude plugin that adds the hosted connector 
 ## Build from source
 
 Run `npm ci`, `npm run build`, and `npm pack` from this repository. To use a source build, configure the MCP command as `node` with the absolute path to `dist/server.js` as its argument. `npm test` runs the offline client and tool checks.
+
+## Try it on Glama
+
+Our [Glama listing](https://glama.ai/mcp/servers/reachdog/reachdog-mcp) shows every tool with its quality score. You can also test the server online with the [MCP Inspector](https://glama.ai/mcp/inspector) before you install it.
 
 ## Support
 
