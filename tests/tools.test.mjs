@@ -204,3 +204,17 @@ test('content and research descriptions say how to use a title result',async()=>
   assert.match(d,/enrich_title/,name);assert.match(d,/result_id/,name);assert.match(d,/title_result/,name);
  }
 });
+test('channel is refused up front, preview and paid alike, until the API activates input-types',async()=>{
+ // The live API 422s any title request carrying `channel` while its
+ // INPUT_TYPES_MODE is off/shadow ("The channel field is not available
+ // yet"). The free preview must refuse it the same way instead of quoting
+ // a run that will fail after the user approves the spend.
+ const {session,calls}=setup({cap:9});
+ const body={...title,channel:'article'};
+ await assert.rejects(session.call('enrich_title',{body}),/channel field is not available/);
+ await assert.rejects(session.call('enrich_title',{body,confirm:true}),/channel field is not available/);
+ assert.deepEqual(calls,[]);
+ // an explicit null is the documented "absent" spelling; it still previews
+ const ok=await session.call('enrich_title',{body:{...title,channel:null}});
+ assert.equal(ok.approval,'preview');
+});
