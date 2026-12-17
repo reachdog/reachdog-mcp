@@ -74,6 +74,13 @@ export class Session {
     if(new Set(names).size!==names.length||names.some((p:string)=>!allowed.includes(p))) throw new ToolError('Invalid parameter selection');
     if(op?.[2]==='CONTENT')for(const [p,channels] of Object.entries(params.CHANNELS))
       if(names.includes(p)&&!channels.some(c=>a.body.channels.includes(c)))throw new ToolError('Incompatible channels for '+p);
+    // The live API refuses any title request carrying `channel` while its
+    // input-types mode is off/shadow (422 "The channel field is not available
+    // yet"). Refuse it here too, so the free preview and the paid run agree
+    // instead of failing after the user approves the spend. Drop this guard
+    // when the API activates input-types.
+    if(op?.[0]==='title_match'&&a.body.channel!=null)
+      throw new ToolError('The channel field is not available yet on the Reach Dog API; omit it.');
     const price=(await this.client.usage()).body.parameter_price;
     if(typeof price!=='number'||!Number.isFinite(price)||price<0)throw new ToolError('no price available for this account');
     const estimate={estimated_tokens:amount(names.length*price),basis:'estimate, not a locked quote'};
