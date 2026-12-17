@@ -1,12 +1,12 @@
 {
   "name": "io.github.reachdog/reachdog-mcp",
   "description": "Reach Dog catalog and title enrichment tools.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@reachdog/mcp",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "transport": {
         "type": "stdio"
       },
