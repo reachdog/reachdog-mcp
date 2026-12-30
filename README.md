@@ -19,7 +19,7 @@ Add this to the MCP configuration in Claude Desktop or Cursor, replacing the API
   "mcpServers": {
     "reachdog": {
       "command": "npx",
-      "args": ["--yes", "@reachdoghq/mcp@0.1.2"],
+      "args": ["--yes", "@reachdognpm/mcp@0.1.2"],
       "env": {
         "REACHDOG_API_URL": "https://api.reach.dog",
         "REACHDOG_API_KEY": "YOUR_API_KEY",
@@ -34,7 +34,7 @@ For VS Code, put the `reachdog` object under `servers` in `.vscode/mcp.json` and
 
 The tools are `get_usage`, `list_parameters`, `estimate_cost`, `enrich_title`, `research_market`, `generate_content`, `enrich_catalog`, and `get_catalog_status`. If a catalog payment is refused, add tokens in the Reach Dog console, then submit the catalog again with a new `run_label` to get a fresh quote.
 
-The npm package used to be `@reachdog/mcp`. That name no longer gets updates, so replace it with `@reachdoghq/mcp` in your configuration. Your API key and settings stay the same.
+The npm package used to be `@reachdog/mcp`. That name no longer gets updates, so replace it with `@reachdognpm/mcp` in your configuration. Your API key and settings stay the same.
 
 ## First request
 
