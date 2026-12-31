@@ -7,6 +7,8 @@
   },
   "files": [
     "dist",
+    "!dist/hosted",
+    "!dist/http.js",
     "server.json",
     "README.md"
   ],
