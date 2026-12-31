@@ -12,7 +12,7 @@ const account=env.REACHDOG_ACCOUNT_LABEL??'';
 requestKey(url.host,account,'catalog',{});
 const cap=env.REACHDOG_MAX_TOKENS_PER_SESSION;
 if(cap!==undefined&&!/^\d+$/.test(cap))throw new Error('Invalid session cap');
-const server=new Server({name:'reachdog',version:'0.1.1'},{capabilities:{tools:{}}});
+const server=new Server({name:'reachdog',version:'0.1.2'},{capabilities:{tools:{}}});
 const session=new Session(new ReachDogClient(url.href,env.REACHDOG_API_KEY??''),url.host,account,new Budget(cap===undefined?undefined:Number(cap)),async message=>{
   const capability=server.getClientCapabilities()?.elicitation;
   if(!capability||('url' in capability && !('form' in capability)))return 'unsupported';
